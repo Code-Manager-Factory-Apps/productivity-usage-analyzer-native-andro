@@ -1,3 +1,5 @@
+mod storage_cmd;
+
 use serde::Serialize;
 
 #[derive(Debug, Clone, Serialize)]
@@ -97,7 +99,14 @@ fn get_platform_capabilities() -> PlatformCapabilitiesPayload {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![get_platform_capabilities])
+        .invoke_handler(tauri::generate_handler![
+            get_platform_capabilities,
+            storage_cmd::read_storage_file,
+            storage_cmd::write_storage_file,
+            storage_cmd::delete_storage_file,
+            storage_cmd::write_export_file,
+            storage_cmd::write_export_bytes,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running CadenceLens");
 }
