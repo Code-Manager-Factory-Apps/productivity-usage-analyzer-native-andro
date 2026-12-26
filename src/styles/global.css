@@ -1,0 +1,16 @@
+@import "./tokens.css";
+
+* { box-sizing: border-box; }
+html { min-width: 320px; background: var(--paper); }
+body { margin: 0; color: var(--ink); background: var(--paper); font-family: var(--font); font-size: var(--text-md); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+button { font: inherit; }
+button:focus-visible, a:focus-visible { outline: 3px solid #78b9a9; outline-offset: 3px; }
+::selection { color: var(--ink); background: var(--lime); }
+#root { min-height: 100vh; }
+.eyebrow { color: var(--muted); font-size: var(--text-xs); font-weight: 750; letter-spacing: .11em; text-transform: uppercase; }
+.muted { color: var(--muted); }
+.card { min-width: 0; padding: 22px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.card-title { margin: 0; font-size: 1rem; letter-spacing: -.02em; }
+.card-subtitle { margin: 4px 0 0; color: var(--muted); font-size: var(--text-sm); }
+.pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 999px; font-size: var(--text-xs); font-weight: 700; }
+.pill-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
