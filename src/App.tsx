@@ -1,22 +1,19 @@
-import type { PlatformCapabilities } from "./types/domain";
-
-const INITIAL_CAPABILITIES: PlatformCapabilities = {
-  platform: "web",
-  captureMode: "in_app_degraded",
-  supportsSystemWideActiveApp: false,
-  supportsSystemWideTypingCount: false,
-  supportsSystemWidePointerCount: false,
-  supportsSystemWideIdle: false,
-  permissionGranted: false,
-  degradationReason:
-    "Initializing native capability detection for CadenceLens.",
-};
+import { useMemo, useState } from "react";
+import { analyzeSession, generateProductivityHacks } from "./engine";
+import { CaptureView } from "./views/CaptureView";
+import { createRepositories } from "./storage";
+import type { CaptureSession } from "./types/domain";
+import "./styles.css";
 
 export function App() {
-  return (
-    <main>
-      <h1>CadenceLens</h1>
-      <p>Offline-first productivity usage analyzer ({INITIAL_CAPABILITIES.platform}).</p>
-    </main>
-  );
+  const repositories = useMemo(() => createRepositories({ tier: 1, appId: "cadencelens" }), []);
+  const [reportSession, setReportSession] = useState<CaptureSession | null>(null);
+  const [tab, setTab] = useState<"capture" | "report">("capture");
+  const report = reportSession ? analyzeSession(reportSession) : null;
+  const hacks = report ? generateProductivityHacks(report, reportSession ?? undefined) : [];
+  const openReport = (session: CaptureSession) => { setReportSession(session); setTab("report"); };
+  return <div className="app-shell">
+    <aside className="app-rail"><a className="brand" href="#capture" onClick={(e) => { e.preventDefault(); setTab("capture"); }}><span className="brand-mark">c</span><span>cadence<span className="brand-light">lens</span></span></a><div className="rail-label">WORKSPACE</div><button className={`nav-item ${tab === "capture" ? "active" : ""}`} onClick={() => setTab("capture")}><span>◉</span> Capture</button><button className={`nav-item ${tab === "report" ? "active" : ""}`} disabled={!reportSession} onClick={() => setTab("report")}><span>▤</span> Behaviour report</button><div className="rail-bottom"><span className="rail-dot" /> PRIVATE BY DESIGN <small>Saved on this device</small></div></aside>
+    <main className="main-area"><div className="topline"><span>PERSONAL WORKSPACE</span><span className="offline-tag">◉ &nbsp;OFFLINE READY</span></div>{tab === "capture" || !report || !reportSession ? <CaptureView sessions={repositories.sessions} onOpenReport={openReport} /> : <section className="report-page"><button className="back-link" onClick={() => setTab("capture")}>← Back to capture</button><div className="page-header report-header"><div><span className="eyebrow">BEHAVIOUR REPORT</span><h1>{report.sessionTitle}</h1><p>Computed from {reportSession.samples.length} activity intervals and saved locally.</p></div><span className="local-badge"><i /> ON DEVICE</span></div><div className="report-metrics"><div><span>TRACKED TIME</span><strong>{Math.round(report.totalTrackedSec / 60)}<small> min</small></strong></div><div><span>FOCUS SCORE</span><strong>{report.focusScore}<small> / 100</small></strong></div><div><span>APP SWITCHES</span><strong>{report.totalFocusSwitches}</strong></div><div><span>SWITCH RATE</span><strong>{report.switchesPerHour}<small> / hr</small></strong></div></div><div className="report-columns"><section className="card report-card"><span className="eyebrow">TIME BY ACTIVITY</span><h2>Where your time went</h2>{report.appBreakdown.length ? report.appBreakdown.slice(0, 7).map((app) => <div className="usage-row" key={app.appName}><div><strong>{app.appName}</strong><span>{app.appCategory}</span></div><strong>{Math.round(app.totalSec / 60)}m</strong><div className="usage-bar"><i style={{ width: `${Math.min(100, app.percentage)}%` }} /></div></div>) : <p className="muted">No activity intervals in this session.</p>}</section><section className="card report-card"><span className="eyebrow">FOCUS & IDLE</span><h2>Session rhythm</h2><div className="rhythm-stat"><span>Longest focus block</span><strong>{Math.round((report.longestFocusBlocks[0]?.durationSec ?? 0) / 60)} min</strong></div><div className="rhythm-stat"><span>Idle time</span><strong>{Math.round(report.totalIdleSec / 60)} min</strong></div><div className="rhythm-stat"><span>Peak window</span><strong>{report.peakProductiveWindow?.windowLabel ?? "Not enough data"}</strong></div><div className="rhythm-stat"><span>Most fragmented</span><strong>{report.mostFragmentedWindow?.windowLabel ?? "Not enough data"}</strong></div></section></div><section className="card hacks-card"><div className="section-heading"><div><span className="eyebrow">GROUNDED IN YOUR SESSION</span><h2>Ideas to try</h2></div><span className="sample-count">{hacks.length} suggestions</span></div>{hacks.length ? <div className="hack-list">{hacks.slice(0, 8).map((hack, i) => <article className="hack-item" key={hack.id}><span className="hack-rank">{String(i + 1).padStart(2, "0")}</span><div><span className="hack-type">{hack.category}</span><h3>{hack.title}</h3><p><strong>Observed:</strong> {hack.observedPattern}</p><p><strong>Try:</strong> {hack.suggestedFix}</p></div><span className="saving">~{hack.estimatedMinutesSavedPerWeek}<small> min/wk</small></span></article>)}</div> : <p className="muted">This session needs more active time to produce evidence based suggestions.</p>}</section></section>}</main>
+  </div>;
 }
