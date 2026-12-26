@@ -12,7 +12,9 @@ import {
   generateProductivityHacks,
   importActivityLog,
 } from "../engine";
-import { buildReportHtml, buildReportPdf, exportReportToTauri } from "../export/reportExporter";
+import { generateReportHtml } from "../export/reportExporter";
+import { generateReportPdf } from "../export/pdfGenerator";
+import { writeSafeExportFile, writeSafeExportBytes } from "../storage/tauri-file-adapter";
 import { useCaptureSession } from "../hooks/useCaptureSession";
 import { parsePairingUri } from "../p2p/qrCode";
 import { P2pSyncService } from "../p2p/syncService";
@@ -275,12 +277,12 @@ describe("CadenceLens End-to-End Acceptance Suite", () => {
     };
     const hacks = generateProductivityHacks(report, SAMPLE_BUILDER_SESSION);
 
-    const html = buildReportHtml(report, hacks);
+    const html = generateReportHtml({ report, hacks });
     expect(html).toContain("<!doctype html>");
     expect(html).toContain("&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;");
     expect(html).not.toContain("<script>alert");
 
-    const pdfBytes = buildReportPdf(report, hacks);
+    const pdfBytes = generateReportPdf({ report, hacks });
     const pdfText = new TextDecoder("ascii").decode(pdfBytes);
     expect(pdfText.startsWith("%PDF-1.4\n")).toBe(true);
     expect(pdfText).toContain("xref\n");
@@ -295,13 +297,13 @@ describe("CadenceLens End-to-End Acceptance Suite", () => {
       return `/tmp/${String(args?.filename ?? "out")}` as R;
     };
 
-    const htmlOut = await exportReportToTauri("html", report, hacks, mockInvoke);
-    const pdfOut = await exportReportToTauri("pdf", report, hacks, mockInvoke);
-    expect(htmlOut.filename.endsWith(".html")).toBe(true);
-    expect(pdfOut.filename.endsWith(".pdf")).toBe(true);
-    expect(recordedCalls.map((c) => c.cmd)).toEqual([
-      "write_export_file",
-      "write_export_bytes",
+    const htmlOut = await writeSafeExportFile("report.html", html, mockInvoke);
+    const pdfOut = await writeSafeExportBytes("report.pdf", pdfBytes, mockInvoke);
+    expect(htmlOut).toBe("/tmp/report.html");
+    expect(pdfOut).toBe("/tmp/report.pdf");
+    expect(recordedCalls).toEqual([
+      { cmd: "write_export_file", args: { filename: "report.html", contents: html } },
+      { cmd: "write_export_bytes", args: { filename: "report.pdf", bytes: Array.from(pdfBytes) } },
     ]);
 
     // Verify all generated CadenceLens platform icon assets
